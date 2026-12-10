@@ -14600,6 +14600,16 @@ class AgentUI:
     def _on_minimized(self):
         self._command_bar.hide()
         self._show_floating_icon()
+        try:
+            import sounddevice as sd
+            sd.stop()
+        except Exception:
+            pass
+        try:
+            if hasattr(self, "_win") and self._win is not None and not getattr(self._win, "_muted", False):
+                self._win._toggle_mute()
+        except Exception:
+            pass
 
     def _on_restored(self):
         self._launcher.hide()
