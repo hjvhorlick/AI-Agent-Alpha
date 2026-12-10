@@ -186,18 +186,4 @@ AI Agent Alpha/
 
 ---
 
-## 📄 License
 
-**Personal & Private Local Use Only — No Distribution.**
-
-This project is licensed under the **AI Agent Alpha Source-Available Personal Use License**.
-
-- ✅ **Allowed:** You may download, clone, inspect, build, and run the software locally strictly on your own personal device for private, personal, educational, and research use.
-- 🚫 **Strictly Prohibited (No Distribution):** You may **NOT** distribute, redistribute, re-upload, mirror, share, transmit, sublicense, or publish this software, repository, binaries, or derivative works anywhere (including other Git hosts, public repositories, or cloud platforms). The only official distribution source is this repository.
-- 🚫 **Strictly Prohibited (No Commercial Use):** You may **NOT** sell, rent, monetize, bundle, commercialize, or host this software as a paid SaaS/cloud service.
-
-For full terms and legal conditions, see the [LICENSE](LICENSE) file. For commercial licensing inquiries, reach out via [Discord](https://discord.gg/gEYmJKKtq3).
-
-<div align="center">
-<b>AI Agent Alpha</b> • Built with intelligence, precision, and autonomy.
-</div>
