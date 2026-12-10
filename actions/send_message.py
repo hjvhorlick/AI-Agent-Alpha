@@ -7,11 +7,20 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-import pyautogui
-import pyperclip
+pyautogui = None
+pyperclip = None
 
-pyautogui.FAILSAFE = True
-pyautogui.PAUSE = 0.08
+
+def _ensure_gui_libs():
+    global pyautogui, pyperclip
+    if pyautogui is None:
+        import pyautogui as _pg
+        _pg.FAILSAFE = True
+        _pg.PAUSE = 0.08
+        pyautogui = _pg
+    if pyperclip is None:
+        import pyperclip as _pc
+        pyperclip = _pc
 
 VIDEO_EXTS = {".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v"}
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
@@ -245,6 +254,7 @@ def send_message(
         mode         : dm | upload (instagram only; default: dm)
         media_path   : Optional media file path for Instagram uploads
     """
+    _ensure_gui_libs()
     params       = parameters or {}
     receiver     = params.get("receiver", "").strip()
     message_text = params.get("message_text", "").strip()
