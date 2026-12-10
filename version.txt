@@ -17,9 +17,9 @@ VSVersionInfo(
         [StringStruct('CompanyName', 'User'),
         StringStruct('FileDescription', 'AI Agent Alpha AI Assistant'),
         StringStruct('FileVersion', '1.0.0'),
-        StringStruct('InternalName', 'BrahmaEvo'),
+        StringStruct('InternalName', 'AgentAlpha'),
         StringStruct('LegalCopyright', '© User. All rights reserved.'),
-        StringStruct('OriginalFilename', 'BrahmaEvo.exe'),
+        StringStruct('OriginalFilename', 'AgentAlpha.exe'),
         StringStruct('ProductName', 'AI Agent Alpha'),
         StringStruct('ProductVersion', '1.0.0')])
       ]), 
