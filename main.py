@@ -8,10 +8,10 @@ try:
 except Exception:
     pass
 
-# Hardware acceleration & WebGL flags for smooth 180fps+ rendering in Chromium
+# Balanced WebGL flags with VSync enabled to prevent excessive CPU/GPU usage
 os.environ.setdefault(
     "QTWEBENGINE_CHROMIUM_FLAGS",
-    "--enable-gpu-rasterization --enable-zero-copy --ignore-gpu-blocklist --enable-accelerated-2d-canvas --enable-webgl --enable-webgl2-compute-context --disable-frame-rate-limit --disable-gpu-vsync --num-raster-threads=4 --use-angle=d3d11 --disable-gpu-driver-bug-workarounds"
+    "--enable-gpu-rasterization --ignore-gpu-blocklist --enable-accelerated-2d-canvas --enable-webgl --num-raster-threads=2 --use-angle=d3d11 --disable-gpu-driver-bug-workarounds"
 )
 
 try:
@@ -19,7 +19,7 @@ try:
     from PyQt6.QtGui import QSurfaceFormat
     QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts, True)
     fmt = QSurfaceFormat.defaultFormat()
-    fmt.setSwapInterval(0)
+    fmt.setSwapInterval(1)
     QSurfaceFormat.setDefaultFormat(fmt)
 except Exception:
     pass

@@ -14227,6 +14227,7 @@ class AgentUI:
         self._win.discord_config_changed.connect(self._on_discord_config_changed)
         self._win.on_chat_event = self._on_chat_event
         self._app.aboutToQuit.connect(self._discord_service.stop)
+        self._app.aboutToQuit.connect(self._force_clean_shutdown)
         self._launcher = FloatingLauncher()
         self._command_bar = CommandBar()
         self._workspace_sidebar = WorkspaceSidebar()
@@ -14599,6 +14600,16 @@ class AgentUI:
     def _on_minimized(self):
         self._command_bar.hide()
         self._show_floating_icon()
+        try:
+            import sounddevice as sd
+            sd.stop()
+        except Exception:
+            pass
+        try:
+            if hasattr(self, "_win") and self._win is not None and not getattr(self._win, "_muted", False):
+                self._win._toggle_mute()
+        except Exception:
+            pass
 
     def _on_restored(self):
         self._launcher.hide()
@@ -14765,6 +14776,19 @@ class AgentUI:
             self._win._inline_workspace.record_chat_event(event or {})
         except Exception:
             pass
+
+    def _force_clean_shutdown(self):
+        try:
+            import sounddevice as sd
+            sd.stop()
+        except Exception:
+            pass
+        try:
+            if hasattr(self, "_win") and self._win is not None:
+                self._win.close()
+        except Exception:
+            pass
+        os._exit(0)
 
     def _on_discord_config_changed(self, settings: dict):
         settings = settings or {}
