@@ -1,13 +1,15 @@
 # -*- mode: python ; coding: utf-8 -*-
 import os
 import sys
+from PyInstaller.utils.hooks import collect_all
 
 cwd = os.path.abspath(os.getcwd())
+cv2_datas, cv2_binaries, cv2_hiddenimports = collect_all('cv2')
 
 a = Analysis(
     [os.path.join(cwd, 'main.py')],
     pathex=[],
-    binaries=[],
+    binaries=cv2_binaries,
     datas=[
         (os.path.join(cwd, 'assets'), 'assets'),
         (os.path.join(cwd, 'config'), 'config'),
@@ -23,7 +25,7 @@ a = Analysis(
         (os.path.join(cwd, 'README.md'), '.'),
         (os.path.join(cwd, 'requirements.txt'), '.'),
         (os.path.join(cwd, 'version.txt'), '.')
-    ],
+    ] + cv2_datas,
     hiddenimports=[
         'mediapipe', 'cv2', 'instagrapi', 'google.genai', 'PyQt6', 'PyQt6.QtWebEngineCore',
         'PyQt6.QtWebEngineWidgets', 'PyQt6.QtWebChannel', 'pyautogui', 'sounddevice',

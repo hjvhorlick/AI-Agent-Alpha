@@ -1,313 +1,227 @@
-import sys
 import os
+import sys
 import shutil
-import time
-import win32com.client
-from PyQt6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QHBoxLayout, 
-                             QLabel, QPushButton, QProgressBar, QFileDialog, QGraphicsDropShadowEffect, QStackedWidget)
-from PyQt6.QtCore import Qt, QThread, pyqtSignal, QUrl, QTimer
-from PyQt6.QtGui import QIcon, QFont, QColor
-from PyQt6.QtWebEngineWidgets import QWebEngineView
+import json
+import subprocess
+from PyQt6.QtWidgets import (
+    QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
+    QLabel, QPushButton, QLineEdit, QFileDialog, QCheckBox, QProgressBar,
+    QMessageBox
+)
+from PyQt6.QtCore import Qt, QThread, pyqtSignal
+from PyQt6.QtGui import QFont, QIcon
 
-class InstallThread(QThread):
-    progress = pyqtSignal(int)
-    status = pyqtSignal(str)
-    finished = pyqtSignal()
-    error = pyqtSignal(str)
 
-    def __init__(self, source_dir, target_dir):
+def resource_path(relative_path: str) -> str:
+    base_path = getattr(sys, "_MEIPASS", os.path.abspath(os.path.dirname(__file__)))
+    return os.path.join(base_path, relative_path)
+
+
+class InstallWorker(QThread):
+    progress = pyqtSignal(int, str)
+    finished = pyqtSignal(bool, str)
+
+    def __init__(self, install_dir: str, api_key: str, create_shortcut: bool):
         super().__init__()
-        self.source_dir = source_dir
-        self.target_dir = target_dir
+        self.install_dir = install_dir
+        self.api_key = api_key.strip()
+        self.create_shortcut = create_shortcut
 
     def run(self):
         try:
-            self.status.emit("Preparing installation...")
-            self.progress.emit(10)
-            time.sleep(1) # Let user see the text
+            self.progress.emit(10, "Preparing installation folder...")
+            os.makedirs(self.install_dir, exist_ok=True)
 
-            if os.path.exists(self.target_dir):
-                self.status.emit("Removing old version...")
-                shutil.rmtree(self.target_dir, ignore_errors=True)
-            
-            self.progress.emit(20)
-            self.status.emit("Copying files... This might take a minute.")
-            
-            # Walk directory to calculate size or just use a simple copy tree
-            if not os.path.exists(self.target_dir):
-                os.makedirs(self.target_dir)
+            source_dir = resource_path("AgentAlpha")
+            if not os.path.exists(source_dir):
+                # Fallback if running directly from repo
+                source_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "dist", "AgentAlpha"))
 
-            total_files = sum([len(files) for r, d, files in os.walk(self.source_dir)])
-            copied = 0
-            
-            for src_dir, dirs, files in os.walk(self.source_dir):
-                dst_dir = src_dir.replace(self.source_dir, self.target_dir, 1)
-                if not os.path.exists(dst_dir):
-                    os.makedirs(dst_dir)
-                for file_ in files:
-                    src_file = os.path.join(src_dir, file_)
-                    dst_file = os.path.join(dst_dir, file_)
-                    shutil.copy2(src_file, dst_file)
-                    copied += 1
-                    if total_files > 0:
-                        prog = 20 + int((copied / total_files) * 60)
-                        if prog % 5 == 0:  # throttle signals
-                            self.progress.emit(prog)
+            if not os.path.exists(source_dir):
+                self.finished.emit(False, f"Application files not found at:\n{source_dir}")
+                return
 
-            self.progress.emit(80)
-            self.status.emit("Creating shortcuts...")
-            
-            # Create Desktop Shortcut
-            exe_path = os.path.join(self.target_dir, 'AgentAlpha.exe')
-            if os.path.exists(exe_path):
-                shell = win32com.client.Dispatch("WScript.Shell")
-                
-                # Dynamically resolve Desktop path (handles OneDrive, moved folders, etc.)
-                desktop = shell.SpecialFolders("Desktop")
-                shortcut_path = os.path.join(desktop, "AI Agent Alpha.lnk")
-                
-                try:
-                    shortcut = shell.CreateShortCut(shortcut_path)
-                    shortcut.Targetpath = exe_path
-                    shortcut.WorkingDirectory = self.target_dir
-                    shortcut.IconLocation = os.path.join(self.target_dir, 'assets', 'Agent_Lite_Logo.ico')
-                    shortcut.WindowStyle = 1 # Normal window
-                    shortcut.save()
-                except Exception as e:
-                    print(f"Failed to create desktop shortcut: {e}")
-                
-                # Start menu (dynamically resolve Programs path)
-                try:
-                    start_menu = shell.SpecialFolders("Programs")
-                    shortcut_path_sm = os.path.join(start_menu, "AI Agent Alpha.lnk")
-                    shortcut_sm = shell.CreateShortCut(shortcut_path_sm)
-                    shortcut_sm.Targetpath = exe_path
-                    shortcut_sm.WorkingDirectory = self.target_dir
-                    shortcut_sm.IconLocation = os.path.join(self.target_dir, 'assets', 'Agent_Lite_Logo.ico')
-                    shortcut_sm.WindowStyle = 1
-                    shortcut_sm.save()
-                except Exception as e:
-                    print(f"Failed to create start menu shortcut: {e}")
+            self.progress.emit(25, "Copying application files...")
+            shutil.copytree(source_dir, self.install_dir, dirs_exist_ok=True)
 
-            self.progress.emit(100)
-            self.status.emit("Installation Complete!")
-            time.sleep(0.5)
-            self.finished.emit()
-            
+            if self.api_key:
+                self.progress.emit(75, "Saving API configuration...")
+                config_dir = os.path.join(self.install_dir, "config")
+                os.makedirs(config_dir, exist_ok=True)
+                keys_path = os.path.join(config_dir, "api_keys.json")
+                data = {}
+                if os.path.exists(keys_path):
+                    try:
+                        with open(keys_path, "r", encoding="utf-8") as f:
+                            data = json.load(f)
+                    except Exception:
+                        data = {}
+                data["gemini_api_key"] = self.api_key
+                with open(keys_path, "w", encoding="utf-8") as f:
+                    json.dump(data, f, indent=2)
+
+            if self.create_shortcut and sys.platform == "win32":
+                self.progress.emit(90, "Creating Desktop shortcut...")
+                exe_path = os.path.join(self.install_dir, "AgentAlpha.exe")
+                if os.path.exists(exe_path):
+                    desktop = os.path.join(os.path.expanduser("~"), "Desktop")
+                    shortcut_path = os.path.join(desktop, "AI Agent Alpha.lnk")
+                    ps_cmd = (
+                        f'$ws = New-Object -ComObject WScript.Shell; '
+                        f'$s = $ws.CreateShortcut("{shortcut_path}"); '
+                        f'$s.TargetPath = "{exe_path}"; '
+                        f'$s.WorkingDirectory = "{self.install_dir}"; '
+                        f'$s.Save()'
+                    )
+                    subprocess.run(
+                        ["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", ps_cmd],
+                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                        check=False,
+                    )
+
+            self.progress.emit(100, "Installation complete!")
+            self.finished.emit(True, "AI Agent Alpha has been installed successfully.")
         except Exception as e:
-            self.error.emit(str(e))
+            self.finished.emit(False, str(e))
 
-class InstallWizard(QWidget):
+
+class SinglePageInstaller(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("AI Agent Alpha - Setup")
-        self.resize(800, 500)
-        self.setWindowFlags(Qt.WindowType.FramelessWindowHint)
-        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setWindowTitle("AI Agent Alpha — Setup")
+        self.setFixedSize(520, 380)
 
-        # Main layout
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
+        icon_path = resource_path("assets/Agent_Lite_Logo.ico")
+        if os.path.exists(icon_path):
+            self.setWindowIcon(QIcon(icon_path))
 
-        # Background Container
-        self.bg_container = QWidget(self)
-        self.bg_container.resize(self.size())
-        
-        # Web Engine View for Orb
-        self.web_view = QWebEngineView(self.bg_container)
-        self.web_view.resize(self.size())
-        
-        # Disable web view background to blend with transparent main window if needed
-        self.web_view.page().setBackgroundColor(Qt.GlobalColor.transparent)
-
-        # Find assets folder
-        if hasattr(sys, '_MEIPASS'):
-            self.base_dir = sys._MEIPASS
-        else:
-            self.base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
-        orb_path = os.path.join(self.base_dir, 'assets', 'web_background', 'index.html')
-        if os.path.exists(orb_path):
-            self.web_view.setUrl(QUrl.fromLocalFile(orb_path))
-
-        # Overlay UI
-        self.overlay = QWidget(self)
-        self.overlay.resize(self.size())
-        overlay_layout = QVBoxLayout(self.overlay)
-        overlay_layout.setContentsMargins(50, 50, 50, 50)
-
-        # Content Box
-        self.content_box = QWidget()
-        self.content_box.setStyleSheet("""
-            QWidget {
-                background-color: rgba(20, 20, 20, 200);
-                border-radius: 15px;
-                border: 1px solid rgba(255, 255, 255, 30);
-            }
-            QLabel {
-                background: transparent;
-                border: none;
-                color: white;
+        self.setStyleSheet("""
+            QMainWindow { background-color: #0d1117; color: #e6edf3; }
+            QLabel { color: #e6edf3; }
+            QLineEdit {
+                background-color: #161b22; color: #e6edf3;
+                border: 1px solid #30363d; border-radius: 6px; padding: 8px;
             }
             QPushButton {
-                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #1a73e8, stop:1 #4285f4);
-                color: white;
-                border: none;
-                border-radius: 5px;
-                padding: 10px 20px;
-                font-weight: bold;
-                font-size: 14px;
+                background-color: #21262d; color: #e6edf3;
+                border: 1px solid #30363d; border-radius: 6px; padding: 8px 14px;
             }
-            QPushButton:hover {
-                background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #4285f4, stop:1 #1a73e8);
+            QPushButton:hover { background-color: #30363d; }
+            QPushButton#PrimaryBtn {
+                background-color: #1f6feb; border: none; font-weight: bold;
             }
-            QPushButton:disabled {
-                background-color: #555;
-                color: #aaa;
-            }
+            QPushButton#PrimaryBtn:hover { background-color: #388bfd; }
+            QPushButton#PrimaryBtn:disabled { background-color: #21262d; color: #8b949e; }
+            QCheckBox { color: #e6edf3; }
             QProgressBar {
-                border: none;
-                background-color: rgba(255, 255, 255, 20);
-                border-radius: 5px;
-                text-align: center;
-                color: white;
-                height: 15px;
+                background-color: #161b22; border: 1px solid #30363d;
+                border-radius: 6px; text-align: center; color: #e6edf3;
             }
-            QProgressBar::chunk {
-                background-color: #4285f4;
-                border-radius: 5px;
-            }
+            QProgressBar::chunk { background-color: #1f6feb; border-radius: 5px; }
         """)
-        box_layout = QVBoxLayout(self.content_box)
-        
-        # Title
+
+        central = QWidget()
+        self.setCentralWidget(central)
+        layout = QVBoxLayout(central)
+        layout.setContentsMargins(24, 24, 24, 24)
+        layout.setSpacing(14)
+
         title = QLabel("AI Agent Alpha Setup")
-        title.setFont(QFont("Segoe UI", 24, QFont.Weight.Bold))
-        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        box_layout.addWidget(title)
+        title.setFont(QFont("Segoe UI", 16, QFont.Weight.Bold))
+        layout.addWidget(title)
 
-        self.stacked_widget = QStackedWidget()
-        box_layout.addWidget(self.stacked_widget)
-        
-        # PAGE 1: Welcome & Path
-        self.page1 = QWidget()
-        self.page1.setStyleSheet("background: transparent; border: none;")
-        p1_layout = QVBoxLayout(self.page1)
-        
-        desc = QLabel("Welcome to the AI Agent Alpha Setup Wizard.\nClick Install to continue.")
-        desc.setFont(QFont("Segoe UI", 12))
-        desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        p1_layout.addWidget(desc)
-        
-        # Default Path
-        self.install_path = os.path.join(os.environ.get('LOCALAPPDATA', os.environ['USERPROFILE']), 'Agent_Alpha')
-        path_label = QLabel(f"Destination Folder: {self.install_path}")
-        path_label.setFont(QFont("Segoe UI", 10))
-        path_label.setStyleSheet("color: #aaa;")
-        path_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        p1_layout.addWidget(path_label)
+        subtitle = QLabel("Install AI Agent Alpha on your computer. Personalization settings can be configured anytime inside the app.")
+        subtitle.setWordWrap(True)
+        subtitle.setStyleSheet("color: #8b949e;")
+        layout.addWidget(subtitle)
 
-        btn_layout = QHBoxLayout()
-        self.btn_cancel = QPushButton("Cancel")
-        self.btn_cancel.clicked.connect(self.close)
-        self.btn_install = QPushButton("Install")
-        self.btn_install.clicked.connect(self.start_installation)
-        btn_layout.addStretch()
-        btn_layout.addWidget(self.btn_cancel)
-        btn_layout.addWidget(self.btn_install)
-        btn_layout.addStretch()
-        p1_layout.addLayout(btn_layout)
-        
-        self.stacked_widget.addWidget(self.page1)
+        # Install location
+        layout.addWidget(QLabel("Install Location:"))
+        dir_row = QHBoxLayout()
+        default_dir = os.path.join(
+            os.environ.get("LOCALAPPDATA", os.path.expanduser("~")),
+            "AI Agent Alpha"
+        )
+        self.dir_input = QLineEdit(default_dir)
+        browse_btn = QPushButton("Browse...")
+        browse_btn.clicked.connect(self.browse_folder)
+        dir_row.addWidget(self.dir_input)
+        dir_row.addWidget(browse_btn)
+        layout.addLayout(dir_row)
 
-        # PAGE 2: Installing
-        self.page2 = QWidget()
-        self.page2.setStyleSheet("background: transparent; border: none;")
-        p2_layout = QVBoxLayout(self.page2)
-        
-        self.lbl_status = QLabel("Preparing to install...")
-        self.lbl_status.setFont(QFont("Segoe UI", 12))
-        self.lbl_status.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        p2_layout.addWidget(self.lbl_status)
-        
+        # Optional API Key
+        layout.addWidget(QLabel("Gemini API Key (Optional — can be added later in Settings):"))
+        self.api_input = QLineEdit()
+        self.api_input.setPlaceholderText("AIza...")
+        self.api_input.setEchoMode(QLineEdit.EchoMode.Password)
+        layout.addWidget(self.api_input)
+
+        # Options
+        self.shortcut_cb = QCheckBox("Create Desktop shortcut")
+        self.shortcut_cb.setChecked(True)
+        layout.addWidget(self.shortcut_cb)
+
+        self.launch_cb = QCheckBox("Launch AI Agent Alpha after installation")
+        self.launch_cb.setChecked(True)
+        layout.addWidget(self.launch_cb)
+
+        # Progress
+        self.status_label = QLabel("Ready to install.")
+        self.status_label.setStyleSheet("color: #8b949e;")
+        layout.addWidget(self.status_label)
+
         self.progress_bar = QProgressBar()
-        self.progress_bar.setRange(0, 100)
         self.progress_bar.setValue(0)
-        p2_layout.addWidget(self.progress_bar)
-        
-        self.stacked_widget.addWidget(self.page2)
+        layout.addWidget(self.progress_bar)
 
-        # PAGE 3: Finished
-        self.page3 = QWidget()
-        self.page3.setStyleSheet("background: transparent; border: none;")
-        p3_layout = QVBoxLayout(self.page3)
-        
-        lbl_finish = QLabel("Installation Complete!")
-        lbl_finish.setFont(QFont("Segoe UI", 18, QFont.Weight.Bold))
-        lbl_finish.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        p3_layout.addWidget(lbl_finish)
-        
-        btn_finish = QPushButton("Launch AI Agent Alpha")
-        btn_finish.clicked.connect(self.launch_app)
-        
-        btn_close = QPushButton("Close")
-        btn_close.clicked.connect(self.close)
+        # Install button
+        btn_row = QHBoxLayout()
+        btn_row.addStretch()
+        self.install_btn = QPushButton("Install")
+        self.install_btn.setObjectName("PrimaryBtn")
+        self.install_btn.setFixedWidth(120)
+        self.install_btn.clicked.connect(self.start_install)
+        btn_row.addWidget(self.install_btn)
+        layout.addLayout(btn_row)
 
-        btn_layout_finish = QHBoxLayout()
-        btn_layout_finish.addStretch()
-        btn_layout_finish.addWidget(btn_close)
-        btn_layout_finish.addWidget(btn_finish)
-        btn_layout_finish.addStretch()
-        
-        p3_layout.addLayout(btn_layout_finish)
-        
-        self.stacked_widget.addWidget(self.page3)
+        self.worker = None
 
-        overlay_layout.addWidget(self.content_box)
-        layout.addWidget(self.overlay)
+    def browse_folder(self):
+        folder = QFileDialog.getExistingDirectory(self, "Select Install Folder", self.dir_input.text())
+        if folder:
+            self.dir_input.setText(os.path.join(folder, "AI Agent Alpha"))
 
-        # Shadow
-        shadow = QGraphicsDropShadowEffect(self)
-        shadow.setBlurRadius(20)
-        shadow.setColor(QColor(0, 0, 0, 150))
-        shadow.setOffset(0, 0)
-        self.content_box.setGraphicsEffect(shadow)
-        
-    def resizeEvent(self, event):
-        self.bg_container.resize(self.size())
-        self.web_view.resize(self.size())
-        self.overlay.resize(self.size())
-        super().resizeEvent(event)
-
-    def start_installation(self):
-        self.stacked_widget.setCurrentIndex(1)
-        source_dir = os.path.join(self.base_dir, 'AgentAlpha')
-        if not os.path.exists(source_dir):
-            self.lbl_status.setText(f"Error: Payload missing.\n{source_dir}")
+    def start_install(self):
+        install_dir = self.dir_input.text().strip()
+        if not install_dir:
+            QMessageBox.warning(self, "Invalid Path", "Please choose an install location.")
             return
-            
-        self.thread = InstallThread(source_dir, self.install_path)
-        self.thread.progress.connect(self.progress_bar.setValue)
-        self.thread.status.connect(self.lbl_status.setText)
-        self.thread.finished.connect(self.on_finished)
-        self.thread.error.connect(self.on_error)
-        self.thread.start()
-        
-    def on_finished(self):
-        self.stacked_widget.setCurrentIndex(2)
-        
-    def on_error(self, msg):
-        self.lbl_status.setText(f"Installation failed:\n{msg}")
-        self.lbl_status.setStyleSheet("color: #ff4444;")
-        
-    def launch_app(self):
-        exe_path = os.path.join(self.install_path, 'AgentAlpha.exe')
-        if os.path.exists(exe_path):
-            os.startfile(exe_path)
-        self.close()
 
-if __name__ == '__main__':
+        self.install_btn.setEnabled(False)
+        self.worker = InstallWorker(install_dir, self.api_input.text(), self.shortcut_cb.isChecked())
+        self.worker.progress.connect(self.on_progress)
+        self.worker.finished.connect(self.on_finished)
+        self.worker.start()
+
+    def on_progress(self, val: int, msg: str):
+        self.progress_bar.setValue(val)
+        self.status_label.setText(msg)
+
+    def on_finished(self, ok: bool, msg: str):
+        if ok:
+            if self.launch_cb.isChecked():
+                exe_path = os.path.join(self.dir_input.text().strip(), "AgentAlpha.exe")
+                if os.path.exists(exe_path):
+                    subprocess.Popen([exe_path], cwd=self.dir_input.text().strip())
+            QMessageBox.information(self, "Setup Complete", msg)
+            self.close()
+        else:
+            self.install_btn.setEnabled(True)
+            QMessageBox.critical(self, "Installation Failed", msg)
+
+
+if __name__ == "__main__":
     app = QApplication(sys.argv)
-    wizard = InstallWizard()
-    wizard.show()
+    win = SinglePageInstaller()
+    win.show()
     sys.exit(app.exec())
