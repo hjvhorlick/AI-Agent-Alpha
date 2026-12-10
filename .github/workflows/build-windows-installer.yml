@@ -29,16 +29,16 @@ jobs:
       - name: Build AI Agent Alpha executable
         shell: pwsh
         run: |
-          pyinstaller installer/BrahmaEvo.spec --noconfirm
+          pyinstaller installer/AgentAlpha.spec --noconfirm
 
       - name: Build Windows Setup Wizard
         shell: pwsh
         run: |
-          pyinstaller installer/BrahmaEvo_Setup.spec --noconfirm
+          pyinstaller installer/AgentAlpha_Setup.spec --noconfirm
 
       - name: Upload Windows Installer artifact
         uses: actions/upload-artifact@v4
         with:
           name: AI-Agent-Alpha-Windows-Installer
-          path: dist/BrahmaEvo_Setup.exe
+          path: dist/AgentAlpha_Setup.exe
           if-no-files-found: error

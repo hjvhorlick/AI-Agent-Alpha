@@ -586,8 +586,8 @@
 
   <script>
     // ── Auth — bearer token ───────────────────────────────────────────────────
-    const _authToken  = sessionStorage.getItem('brahma_token');
-    const _sessionKey = sessionStorage.getItem('brahma_key');
+    const _authToken  = sessionStorage.getItem('agent_token');
+    const _sessionKey = sessionStorage.getItem('agent_key');
 
     if (!_authToken) {
       location.replace('/login');
@@ -662,7 +662,7 @@
 
     function append(speaker, text) {
       const d = document.createElement('div');
-      if (speaker === 'brahma evo') {
+      if (speaker === 'agent evo') {
         d.className = 'msg msg-j';
         d.innerHTML = `<div class="lbl">AI Agent Alpha</div>${esc(text)}`;
       } else {

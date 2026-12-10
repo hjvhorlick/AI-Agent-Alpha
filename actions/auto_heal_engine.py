@@ -1,6 +1,6 @@
 """
 Auto-Heal & Self-Patching Engine for AI Agent Alpha
-Enables Brahma to detect its own bugs, tracebacks, and tool exceptions,
+Enables Agent to detect its own bugs, tracebacks, and tool exceptions,
 synthesize minimal surgical hotfixes, verify syntax in an isolated sandbox,
 safely apply patches with atomic rollback guarantees, and record changelogs.
 """

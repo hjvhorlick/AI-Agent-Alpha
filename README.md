@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<img src="assets/brahma_evo_logo.png" alt="AI Agent Alpha Logo" width="220" />
+<img src="assets/agent_alpha_logo.png" alt="AI Agent Alpha Logo" width="220" />
 
 ### *The Self-Evolving, Multimodal Personal AI Desktop Environment*
 
@@ -122,7 +122,7 @@
    ```
    *Or launch using the included batch file:*
    ```cmd
-   start_brahma.bat
+   start_agent.bat
    ```
 
 3. **Configure API Keys:**
@@ -173,14 +173,14 @@ AI Agent Alpha/
 │   ├── circuit_schematic.py    # Modular circuit schematic feature
 │   └── spotify_mcp.py          # Modular Spotify feature
 ├── smart_home/                 # Smart device provider & discovery services
-└── brahma-connect-android/     # Companion Android mobile application
+└── agent-connect-android/     # Companion Android mobile application
 ```
 
 ---
 
 ## 🔒 Security & Privacy
 
-- All long-term memories, credentials, and configuration files are stored locally in `%LOCALAPPDATA%\BrahmaAI\`.
+- All long-term memories, credentials, and configuration files are stored locally in `%LOCALAPPDATA%\AgentAI\`.
 - External tools run through permission sentries and the isolated Crucible sandbox.
 - Audio and video frames are only streamed during active conversation sessions.
 

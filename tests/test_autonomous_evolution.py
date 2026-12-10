@@ -8,7 +8,7 @@ from core.learned_rules import LearnedRulesEngine
 from core.dynamic_registry import DynamicToolRegistry
 
 
-def test_planner_prompt_has_brahma_evo_rebrand_and_rules():
+def test_planner_prompt_has_agent_alpha_rebrand_and_rules():
     assert "AI Agent Alpha" in PLANNER_PROMPT
     assert "AI Agent Alpha - Lite" not in PLANNER_PROMPT
     assert "Echo HUD" not in PLANNER_PROMPT

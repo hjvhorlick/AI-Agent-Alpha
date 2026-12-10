@@ -1,5 +1,5 @@
 """
-Test script for Brahma Local Brain Engine (v2)
+Test script for Agent Local Brain Engine (v2)
 Verifies local LLM server availability, models listing, and test completion.
 """
 
