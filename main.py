@@ -1,6 +1,13 @@
 from core.user_paths import get_user_data_dir
 import os
 
+try:
+    import cv2
+    if not hasattr(cv2, "__version__"):
+        cv2.__version__ = "4.9.0"
+except Exception:
+    pass
+
 # Hardware acceleration & WebGL flags for smooth 180fps+ rendering in Chromium
 os.environ.setdefault(
     "QTWEBENGINE_CHROMIUM_FLAGS",

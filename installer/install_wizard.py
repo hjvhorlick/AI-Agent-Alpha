@@ -107,10 +107,12 @@ class SinglePageInstaller(QMainWindow):
                 border: 1px solid #30363d; border-radius: 6px; padding: 8px 14px;
             }
             QPushButton:hover { background-color: #30363d; }
+            QPushButton:pressed { background-color: #484f58; padding-top: 9px; padding-bottom: 7px; }
             QPushButton#PrimaryBtn {
                 background-color: #1f6feb; border: none; font-weight: bold;
             }
             QPushButton#PrimaryBtn:hover { background-color: #388bfd; }
+            QPushButton#PrimaryBtn:pressed { background-color: #1158c7; padding-top: 9px; padding-bottom: 7px; }
             QPushButton#PrimaryBtn:disabled { background-color: #21262d; color: #8b949e; }
             QCheckBox { color: #e6edf3; }
             QProgressBar {
@@ -151,10 +153,14 @@ class SinglePageInstaller(QMainWindow):
 
         # Optional API Key
         layout.addWidget(QLabel("Gemini API Key (Optional — can be added later in Settings):"))
+        api_row = QHBoxLayout()
         self.api_input = QLineEdit()
-        self.api_input.setPlaceholderText("AIza...")
-        self.api_input.setEchoMode(QLineEdit.EchoMode.Password)
-        layout.addWidget(self.api_input)
+        self.api_input.setPlaceholderText("Paste your Gemini API key here (AIza...)")
+        paste_btn = QPushButton("Paste")
+        paste_btn.clicked.connect(lambda: self.api_input.setText(QApplication.clipboard().text().strip()))
+        api_row.addWidget(self.api_input)
+        api_row.addWidget(paste_btn)
+        layout.addLayout(api_row)
 
         # Options
         self.shortcut_cb = QCheckBox("Create Desktop shortcut")
